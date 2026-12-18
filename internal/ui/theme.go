@@ -444,6 +444,14 @@ func padLeft(s string, width int) string {
 	return strings.Repeat(" ", width-n) + s
 }
 
+func windowTitle(text string, active bool) string {
+	text = strings.TrimSpace(text)
+	if active {
+		return "╡ " + text + " ╞"
+	}
+	return "┤ " + text + " ├"
+}
+
 func truncate(s string, limit int) string {
 	if limit <= 0 {
 		return ""

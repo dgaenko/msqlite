@@ -23,6 +23,7 @@ type SQLPage struct {
 	root           *tview.Flex
 	header         *tview.TextView
 	table          *tview.Table
+	grid           *columnLineTable
 	status         *tview.TextView
 	input          *sqlInput
 	hints          *hintView
@@ -65,11 +66,14 @@ func (p *SQLPage) build() {
 	p.table.SetSeparator(columnLineSeparator(p.app.colLines))
 	p.table.SetFixed(1, 1)
 	p.table.SetBorder(true)
-	p.table.SetTitle(tr(" Результат "))
+	p.table.SetTitle(windowTitle(tr(" Результат "), false))
 	p.table.SetTitleColor(colTitle)
 	p.table.SetBorderColor(colBorder)
 	p.table.SetSelectable(true, true)
-	p.table.SetFocusFunc(func() { p.focusGrid = true })
+	p.table.SetFocusFunc(func() {
+		p.focusGrid = true
+		p.updateTitles()
+	})
 
 	p.status = tview.NewTextView().SetDynamicColors(true)
 	p.status.SetBackgroundColor(colBg)
@@ -88,9 +92,12 @@ func (p *SQLPage) build() {
 	p.input.SetMaxLength(1 << 20)
 	p.input.SetBorder(true)
 	p.input.SetBorderColor(colBorder)
-	p.input.SetTitle(tr(" Запрос "))
+	p.input.SetTitle(windowTitle(tr(" Запрос "), true))
 	p.input.SetTitleColor(colTitle)
-	p.input.SetFocusFunc(func() { p.focusGrid = false })
+	p.input.SetFocusFunc(func() {
+		p.focusGrid = false
+		p.updateTitles()
+	})
 	p.input.SetInputCapture(func(ev *tcell.EventKey) *tcell.EventKey {
 		if ev.Key() == tcell.KeyEnter {
 			if ev.Modifiers()&tcell.ModAlt != 0 {
@@ -102,7 +109,7 @@ func (p *SQLPage) build() {
 		return ev
 	})
 
-	p.hints = newHintView()
+	p.hints = newHintView(p.app)
 	p.hints.SetBackgroundColor(colHintBg)
 	p.hints.SetTextColor(colHintFg)
 	p.hints.SetHints(
@@ -115,9 +122,16 @@ func (p *SQLPage) build() {
 		"Esc", "Стоп/Назад",
 	)
 
+	p.grid = &columnLineTable{
+		Table:      p.table,
+		enabled:    func() bool { return p.app.colLines },
+		scrollbars: true,
+		fixedRows:  1,
+		fixedCols:  1,
+	}
 	p.root = tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(p.header, 1, 0, false).
-		AddItem(&columnLineTable{Table: p.table, enabled: func() bool { return p.app.colLines }}, 0, 1, true).
+		AddItem(p.grid, 0, 1, true).
 		AddItem(p.status, 1, 0, false).
 		AddItem(p.input, 5, 0, true).
 		AddItem(p.hints, 1, 0, false)
@@ -645,10 +659,14 @@ func (p *SQLPage) exportResultJSON(path string) (int64, error) {
 	return db.WriteJSON(path, p.resultColumnNames(), p.resultRawRows())
 }
 
+func (p *SQLPage) updateTitles() {
+	p.table.SetTitle(windowTitle(tr(" Результат "), p.focusGrid))
+	p.input.SetTitle(windowTitle(tr(" Запрос "), !p.focusGrid))
+}
+
 func (p *SQLPage) relocalize() {
-	p.table.SetTitle(tr(" Результат "))
-	p.input.SetTitle(tr(" Запрос "))
 	p.restyle()
+	p.updateTitles()
 	if p.result == nil && !p.running {
 		p.status.SetText("[silver]" + tr("Введите SQL и нажмите Enter.") + "[-:-:-]")
 	}

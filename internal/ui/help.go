@@ -37,11 +37,11 @@ const helpTextRU = `[yellow::b]Запуск[-:-:-]
   большое, BLOB и прочие типы — максимальное (Ctrl+S сохраняет, Tab — кнопки).
   Для текста доступны хеши: MD5, SHA-1, SHA-256, SHA-512 и bcrypt.
   [white]F3[-:-:-]            структура таблицы
-  [white]F6[-:-:-]            фильтр: конструктор WHERE (колонка, оператор, значение) или ручной ввод
+  [white]F6[-:-:-]            фильтр: конструктор WHERE (несколько колонок, И/ИЛИ) или ручной ввод
   [white]Ctrl+R[-:-:-]        сбросить фильтр (или F6 → пусто → OK)
   [white]F7 / PgUp[-:-:-]     предыдущая страница
   [white]PgDn[-:-:-]          следующая страница
-  [white]PgUp / PgDn[-:-:-]   то же; Home/End — первая/последняя страница
+  [white]PgUp / PgDn[-:-:-]   то же; Home/End — первая/последняя строка текущей страницы
   [white]Ctrl+F[-:-:-]         поиск по текущей странице данных
   [white]s / клик по шапке[-:-:-] сортировка колонки: ASC → DESC → без сортировки
   [white]F5[-:-:-]            перечитать данные
@@ -85,7 +85,7 @@ const helpTextRU = `[yellow::b]Запуск[-:-:-]
   • Импорт CSV и JSON в текущую таблицу.
   • Точный пересчёт счётчиков строк (по умолчанию — оценки ~N из sqlite_stat1, для таблиц без статистики — точный COUNT(*)).
   • Сброс активного фильтра таблицы (Ctrl+R или F6 → пусто → OK).
-  • Во всех диалогах есть кнопки OK и Отмена (Tab/Shift+Tab — переключение).
+  • Во всех диалогах есть кнопки OK и Отмена (Tab/Shift+Tab или стрелки — переключение).
   • Экспорт SQL-дампа базы и резервная копия (VACUUM INTO).
   • VACUUM, ANALYZE, PRAGMA integrity_check.
   • Дублирование строки, копирование ячейки/строки в буфер обмена.
@@ -115,7 +115,15 @@ const helpTextRU = `[yellow::b]Запуск[-:-:-]
     выбранная колонка и страница сохраняются.
   • Файлы определяются по заголовку SQLite, а не по расширению.
   • Работает мышь: клик по панели/строке, двойной клик — открыть;
-    в меню F9 кликабельны разделы верхней строки и пункты подменю.
+    границы панелей на главном экране и разделители столбцов в таблице
+    данных перетаскиваются; ширины столбцов запоминаются; «×» в диалоге
+    фильтра объектов сразу сбрасывает фильтр; кнопки-подсказки в нижней
+    строке (F1, F2 и т.п.) кликабельны; в меню F9 кликабельны разделы
+    верхней строки и пункты подменю.
+  • Если записи не помещаются в панели списков на главном экране, на её
+    правой границе появляется полоса прокрутки; у таблицы данных полосы
+    прокрутки появляются на правой и нижней границе рамки (их можно тянуть).
+  • Колонки, участвующие в фильтре, отмечаются в заголовке таблицы символом ⏚.
   • Для Raspberry Pi 4 соберите arm64-бинарник: make pi
 `
 
@@ -150,11 +158,11 @@ const helpTextEN = `[yellow::b]Startup[-:-:-]
   large, BLOB and other types — largest (Ctrl+S saves, Tab — buttons).
   Text values support hashes: MD5, SHA-1, SHA-256, SHA-512 and bcrypt.
   [white]F3[-:-:-]            table schema
-  [white]F6[-:-:-]            filter: WHERE builder (column, operator, value) or manual input
+  [white]F6[-:-:-]            filter: WHERE builder (multiple columns, AND/OR) or manual input
   [white]Ctrl+R[-:-:-]        reset filter (or F6 → empty → OK)
   [white]F7 / PgUp[-:-:-]     previous page
   [white]PgDn[-:-:-]          next page
-  [white]PgUp / PgDn[-:-:-]   same; Home/End — first/last page
+  [white]PgUp / PgDn[-:-:-]   same; Home/End — first/last row of the current page
   [white]Ctrl+F[-:-:-]         search the current data page
   [white]s / header click[-:-:-] sort column: ASC → DESC → unsorted
   [white]F5[-:-:-]            reload data
@@ -198,7 +206,7 @@ const helpTextEN = `[yellow::b]Startup[-:-:-]
   • Import CSV and JSON into the current table.
   • Exact row-count recount (by default — ~N estimates from sqlite_stat1, for tables without statistics — exact COUNT(*)).
   • Reset the active table filter (Ctrl+R or F6 → empty → OK).
-  • All dialogs have OK and Cancel buttons (Tab/Shift+Tab — switch).
+  • All dialogs have OK and Cancel buttons (Tab/Shift+Tab or arrows — switch).
   • Export the database SQL dump and backup (VACUUM INTO).
   • VACUUM, ANALYZE, PRAGMA integrity_check.
   • Duplicate a row, copy a cell/row to the clipboard.
@@ -228,7 +236,15 @@ const helpTextEN = `[yellow::b]Startup[-:-:-]
     selected column and page are preserved.
   • Files are detected by the SQLite header, not by extension.
   • Mouse is supported: click a panel/row, double-click — open;
-    in the F9 menu the top-row sections and submenu items are clickable.
+    panel borders on the main screen and column separators in the data view
+    can be dragged; column widths are remembered; “×” in the object filter
+    dialog resets the filter immediately; footer hint buttons (F1, F2, etc.)
+    are clickable; in the F9 menu the top-row sections and submenu items are
+    clickable.
+  • When entries do not fit in a main-screen list panel, a scrollbar appears on
+    its right border; in the data table scrollbars appear on the right and
+    bottom frame borders when rows or columns overflow (they can be dragged).
+  • Columns used in the active filter are marked with ⏚ in the table header.
   • For Raspberry Pi 4 build the arm64 binary: make pi
 `
 
@@ -238,6 +254,7 @@ type HelpPage struct {
 	root  *tview.Flex
 	head  *tview.TextView
 	text  *tview.TextView
+	view  *scrollTextView
 	hints *hintView
 }
 
@@ -253,20 +270,25 @@ func newHelpPage(a *App) *HelpPage {
 	p.text.SetScrollable(true)
 	p.text.SetWrap(true)
 	p.text.SetBorder(true)
-	p.text.SetTitle(tr(" Клавиши и возможности "))
+	p.text.SetBorderPadding(1, 1, 1, 1)
+	p.text.SetTitle(windowTitle(tr(" Клавиши и возможности "), true))
+	p.text.SetFocusFunc(func() { p.text.SetTitle(windowTitle(tr(" Клавиши и возможности "), true)) })
+	p.text.SetBlurFunc(func() { p.text.SetTitle(windowTitle(tr(" Клавиши и возможности "), false)) })
 	p.text.SetTitleColor(colTitle)
 	p.text.SetBorderColor(colBorder)
 
 	p.setText()
 
-	p.hints = newHintView()
+	p.hints = newHintView(p.app)
 	p.hints.SetBackgroundColor(colHintBg)
 	p.hints.SetTextColor(colHintFg)
 	p.hints.SetHints("Esc", "Назад", "↑/↓", "Прокрутка", "F10", "Выход")
 
+	p.view = newScrollTextView(p.text)
+
 	p.root = tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(p.head, 1, 0, false).
-		AddItem(p.text, 0, 1, true).
+		AddItem(p.view, 0, 1, true).
 		AddItem(p.hints, 1, 0, false)
 	return p
 }
@@ -289,7 +311,7 @@ func (p *HelpPage) setText() {
 
 func (p *HelpPage) relocalize() {
 	p.head.SetText(fmt.Sprintf("[yellow::b]msqlite[-:-:-][white] · %s  [gray::d]v%s", tr("помощь"), esc(p.app.opts.Version)))
-	p.text.SetTitle(tr(" Клавиши и возможности "))
+	p.text.SetTitle(windowTitle(tr(" Клавиши и возможности "), p.text.HasFocus()))
 	p.setText()
 	p.hints.SetHints("Esc", "Назад", "↑/↓", "Прокрутка", "F10", "Выход")
 }

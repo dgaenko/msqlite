@@ -103,7 +103,7 @@ func (a *App) editCellDialog(p *DataPage, row, col int) {
 		hint.SetText("[" + colorName(colDialogDim) + "]" + tr("Ctrl+S — сохранить · Tab — кнопки · Esc — отмена · пусто — NULL · x'ABCD' — BLOB"))
 	}
 
-	var hashBtns []*tview.Button
+	var hashBtns []*dialogBtn
 	var hashRow tview.Primitive
 	if kind == cellEditorText {
 		hashLabel := tview.NewTextView().SetDynamicColors(true)
@@ -378,21 +378,42 @@ func (f *editFrame) Draw(screen tcell.Screen) {
 	corner(x, y+height-1, '╚')
 	corner(x+width-1, y+height-1, '╝')
 
-	label := " " + f.title + " "
-	if utf8.RuneCountInString(label) > width-4 {
-		label = " " + truncate(f.title, width-6) + " "
-	}
 	titleStyle := tcell.StyleDefault.Foreground(colDialogTitle).Background(colDialogBg)
-	tx := x + (width-utf8.RuneCountInString(label))/2
-	for i, r := range []rune(label) {
-		xx := tx + i
-		if xx > x && xx < x+width-1 && xx < screenWidth && y < screenHeight {
-			screen.SetContent(xx, y, r, nil, titleStyle)
-		}
-	}
+	f.drawTitle(screen, x, y, width, '╡', '╞', titleStyle)
 
 	f.child.SetRect(x+2, y+2, width-4, height-4)
 	f.child.Draw(screen)
+}
+
+func (f *editFrame) drawTitle(screen tcell.Screen, x, y, width int, left, right rune, style tcell.Style) {
+	screenWidth, screenHeight := screen.Size()
+	if width < 6 || y < 0 || y >= screenHeight {
+		return
+	}
+	maxTitle := width - 8
+	if maxTitle < 1 {
+		maxTitle = 1
+	}
+	title := f.title
+	if utf8.RuneCountInString(title) > maxTitle {
+		if maxTitle <= 1 {
+			title = "…"
+		} else {
+			title = truncate(title, maxTitle-1)
+		}
+	}
+	block := make([]rune, 0, utf8.RuneCountInString(title)+4)
+	block = append(block, left, ' ')
+	block = append(block, []rune(title)...)
+	block = append(block, ' ', right)
+	start := x + (width-len(block))/2
+	for i, r := range block {
+		xx := start + i
+		if xx <= x || xx >= x+width-1 || xx < 0 || xx >= screenWidth {
+			continue
+		}
+		screen.SetContent(xx, y, r, nil, style)
+	}
 }
 
 func (f *editFrame) drawDN(screen tcell.Screen) {
@@ -439,18 +460,8 @@ func (f *editFrame) drawDN(screen tcell.Screen) {
 	put(x, y+height-1, tview.Borders.BottomLeft)
 	put(x+width-1, y+height-1, tview.Borders.BottomRight)
 
-	label := " " + f.title + " "
-	if utf8.RuneCountInString(label) > width-4 {
-		label = " " + truncate(f.title, width-6) + " "
-	}
 	titleStyle := tcell.StyleDefault.Foreground(colDialogTitle).Background(colDialogBg)
-	tx := x + (width-utf8.RuneCountInString(label))/2
-	for i, r := range []rune(label) {
-		xx := tx + i
-		if xx > x && xx < x+width-1 && xx < screenWidth && y < screenHeight {
-			screen.SetContent(xx, y, r, nil, titleStyle)
-		}
-	}
+	f.drawTitle(screen, x, y, width, '┤', '├', titleStyle)
 
 	f.child.SetRect(x+2, y+2, width-4, height-4)
 	f.child.Draw(screen)

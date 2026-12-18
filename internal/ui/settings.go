@@ -8,15 +8,17 @@ import (
 )
 
 type appSettings struct {
-	Theme       string   `json:"theme,omitempty"`
-	Language    string   `json:"language,omitempty"`
-	PageSize    int      `json:"page_size,omitempty"`
-	ReadOnly    *bool    `json:"read_only,omitempty"`
-	ColumnLines *bool    `json:"column_lines,omitempty"`
-	RememberDir *bool    `json:"remember_dir,omitempty"`
-	LastDir     string   `json:"last_dir,omitempty"`
-	NoSplash    bool     `json:"no_splash,omitempty"`
-	SQLHistory  []string `json:"sql_history,omitempty"`
+	Theme        string                    `json:"theme,omitempty"`
+	Language     string                    `json:"language,omitempty"`
+	PageSize     int                       `json:"page_size,omitempty"`
+	ReadOnly     *bool                     `json:"read_only,omitempty"`
+	ColumnLines  *bool                     `json:"column_lines,omitempty"`
+	RememberDir  *bool                     `json:"remember_dir,omitempty"`
+	LastDir      string                    `json:"last_dir,omitempty"`
+	PanelSplit   float64                   `json:"panel_split,omitempty"`
+	ColumnWidths map[string]map[string]int `json:"column_widths,omitempty"`
+	NoSplash     bool                      `json:"no_splash,omitempty"`
+	SQLHistory   []string                  `json:"sql_history,omitempty"`
 
 	FilterHistory []filterEntry `json:"filter_history,omitempty"`
 	SortHistory   []sortEntry   `json:"sort_history,omitempty"`
@@ -91,15 +93,17 @@ func (a *App) persistSettings() {
 		lastDir = a.dir
 	}
 	saveSettings(appSettings{
-		Theme:       activeTheme,
-		Language:    persistedLanguage(),
-		PageSize:    a.opts.PageSize,
-		ReadOnly:    &readOnly,
-		ColumnLines: &columnLines,
-		RememberDir: &rememberDir,
-		LastDir:     lastDir,
-		NoSplash:    a.opts.NoSplash,
-		SQLHistory:  history,
+		Theme:        activeTheme,
+		Language:     persistedLanguage(),
+		PageSize:     a.opts.PageSize,
+		ReadOnly:     &readOnly,
+		ColumnLines:  &columnLines,
+		RememberDir:  &rememberDir,
+		LastDir:      lastDir,
+		PanelSplit:   a.splitRatio,
+		ColumnWidths: a.columnWidths,
+		NoSplash:     a.opts.NoSplash,
+		SQLHistory:   history,
 
 		FilterHistory: a.filterHistory,
 		SortHistory:   a.sortHistory,

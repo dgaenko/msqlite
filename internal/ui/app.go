@@ -50,10 +50,13 @@ type App struct {
 	app   *tview.Application
 	pages *tview.Pages
 
-	dir     string
-	entries []browserEntry
-	dbList  *tview.List
-	table   *tview.Table
+	dir          string
+	entries      []browserEntry
+	dbList       *tview.List
+	table        *tview.Table
+	split        *splitView
+	splitRatio   float64
+	columnWidths map[string]map[string]int
 
 	mainHeader *tview.TextView
 	mainStatus *tview.TextView
@@ -75,6 +78,7 @@ type App struct {
 	currentPage  string
 	stack        []string
 	dialogOpen   bool
+	dialogGrid   *tview.Grid
 	dialogEscape func() bool
 	dialogSave   func()
 	topMenu      *topMenu
@@ -152,9 +156,17 @@ func Run(opts Options) error {
 	if opts.OpenPath != "" && !db.IsSQLiteFile(opts.OpenPath) {
 		return fmt.Errorf(tr("%s: не является файлом SQLite"), opts.OpenPath)
 	}
+	splitRatio := defaultSplitRatio
+	if settings.PanelSplit > 0 {
+		splitRatio = clampSplitRatio(settings.PanelSplit)
+	}
+	columnWidths := settings.ColumnWidths
+	if columnWidths == nil {
+		columnWidths = make(map[string]map[string]int)
+	}
 	a := &App{opts: opts, dir: dir, colLines: true, rememberDir: rememberDir, sqlHistory: settings.SQLHistory,
 		filterHistory: settings.FilterHistory, sortHistory: settings.SortHistory, savedQueries: settings.SavedQueries,
-		tabIndex: -1}
+		splitRatio: splitRatio, columnWidths: columnWidths, tabIndex: -1}
 	if len(a.sqlHistory) > 200 {
 		a.sqlHistory = a.sqlHistory[len(a.sqlHistory)-200:]
 	}
@@ -205,14 +217,15 @@ func (a *App) build() {
 	a.mainStatus.SetBackgroundColor(colStatusBg)
 	a.mainStatus.SetTextColor(colStatusFg)
 
-	a.mainHints = newHintView()
+	a.mainHints = newHintView(a)
 	a.mainHints.SetBackgroundColor(colHintBg)
 	a.mainHints.SetTextColor(colHintFg)
 	a.setMainHints()
 
 	a.dbList = tview.NewList()
 	styleList(a.dbList, colPanelBg, colText, colDim)
-	a.dbList.SetTitle(tr(" Базы и папки "))
+	a.dbList.SetBorderPadding(1, 1, 1, 0)
+	a.dbList.SetTitle(windowTitle(tr(" Базы и папки "), true))
 	a.dbList.SetFocusFunc(func() { a.panelFocused(0) })
 	a.dbList.SetChangedFunc(func(index int, _, _ string, _ rune) {
 		if a.busy {
@@ -245,7 +258,8 @@ func (a *App) build() {
 
 	a.table = tview.NewTable()
 	styleObjectTable(a.table)
-	a.table.SetTitle(tr(" Таблицы и представления "))
+	a.table.SetBorderPadding(1, 1, 1, 0)
+	a.table.SetTitle(windowTitle(tr(" Таблицы и представления "), false))
 	a.table.SetFocusFunc(func() { a.panelFocused(1) })
 	a.table.SetSelectionChangedFunc(func(_, _ int) {
 		if !a.busy {
@@ -260,12 +274,13 @@ func (a *App) build() {
 }
 
 func (a *App) mainRoot() tview.Primitive {
-	panels := tview.NewFlex().
-		AddItem(a.dbList, 0, 2, true).
-		AddItem(a.table, 0, 3, false)
+	a.split = newSplitView(a.dbList, a.table, a.splitRatio, func(ratio float64) {
+		a.splitRatio = clampSplitRatio(ratio)
+		a.persistSettings()
+	})
 	return tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(a.mainHeader, 1, 0, false).
-		AddItem(panels, 0, 1, true).
+		AddItem(a.split, 0, 1, true).
 		AddItem(a.mainStatus, 1, 0, false).
 		AddItem(a.mainHints, 1, 0, false)
 }
@@ -288,12 +303,10 @@ func (a *App) setPanelTitle(p interface {
 	SetTitle(string) *tview.Box
 	SetTitleColor(tcell.Color) *tview.Box
 }, title string, active bool) {
-	label := tr(" " + title + " ")
+	p.SetTitle(windowTitle(tr(" "+title+" "), active))
 	if active {
-		p.SetTitle(" ▶" + label)
 		p.SetTitleColor(colPanelTitle)
 	} else {
-		p.SetTitle("  " + label)
 		p.SetTitleColor(colDim)
 	}
 }
@@ -504,7 +517,7 @@ func (a *App) filterObjects(objs []db.Object) []db.Object {
 
 func (a *App) openObjectFilter() {
 	a.focus = 1
-	a.inputDialog("Фильтр объектов", "Имя содержит: ", a.objFilter,
+	a.inputDialogWithClear("Фильтр объектов", "Имя содержит: ", a.objFilter,
 		"Enter — применить · пусто — сбросить · Esc — отмена", func(value string) {
 			keep := ""
 			if o := a.selectedObject(); o != nil {

@@ -43,11 +43,14 @@ func (p *StructurePage) build() {
 	p.text.SetScrollable(true)
 	p.text.SetWrap(false)
 	p.text.SetBorder(true)
-	p.text.SetTitle(tr(" Структура "))
+	p.text.SetBorderPadding(0, 0, 1, 1)
+	p.text.SetTitle(windowTitle(tr(" Структура "), true))
+	p.text.SetFocusFunc(func() { p.text.SetTitle(windowTitle(tr(" Структура "), true)) })
+	p.text.SetBlurFunc(func() { p.text.SetTitle(windowTitle(tr(" Структура "), false)) })
 	p.text.SetTitleColor(colTitle)
 	p.text.SetBorderColor(colBorder)
 
-	p.hints = newHintView()
+	p.hints = newHintView(p.app)
 	p.hints.SetBackgroundColor(colHintBg)
 	p.hints.SetTextColor(colHintFg)
 	p.setHints()
@@ -229,7 +232,7 @@ func (p *StructurePage) Load() error {
 }
 
 func (p *StructurePage) relocalize() {
-	p.text.SetTitle(tr(" Структура "))
+	p.text.SetTitle(windowTitle(tr(" Структура "), p.text.HasFocus()))
 	p.setHints()
 	p.updateHead()
 	_ = p.Load()

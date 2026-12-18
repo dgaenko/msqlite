@@ -28,6 +28,7 @@ func (a *App) closeDialog() {
 	}
 	a.pages.RemovePage(dialogPage)
 	a.dialogOpen = false
+	a.dialogGrid = nil
 	a.dialogEscape = nil
 	a.dialogSave = nil
 	a.topMenu = nil
@@ -79,7 +80,7 @@ func (a *App) showModal(text string, buttons []string, done func(label string)) 
 			}
 		}
 	}
-	btns := make([]*tview.Button, len(buttons))
+	btns := make([]*dialogBtn, len(buttons))
 	for i, label := range buttons {
 		btns[i] = dialogButton(label, i == 0, actions[i])
 	}
@@ -149,7 +150,76 @@ func ensureCancelButton(buttons []string) []string {
 	return append(append([]string{}, buttons...), "Отмена")
 }
 
-func dialogButton(label string, primary bool, action func()) *tview.Button {
+type dialogBtn struct {
+	*tview.Button
+}
+
+func (b *dialogBtn) Draw(screen tcell.Screen) {
+	b.Button.Draw(screen)
+	if !b.HasFocus() || b.IsDisabled() {
+		return
+	}
+	x, y, w, h := b.GetInnerRect()
+	if w <= 0 || h <= 0 {
+		return
+	}
+	y += h / 2
+	style := tcell.StyleDefault
+	found := false
+	for i := 0; i < w; i++ {
+		r, _, st, _ := screen.GetContent(x+i, y)
+		if r != ' ' {
+			style = st
+			found = true
+			break
+		}
+	}
+	if !found {
+		_, _, style, _ = screen.GetContent(x, y)
+	}
+	for i := 0; i < w; i++ {
+		screen.SetContent(x+i, y, ' ', nil, style)
+	}
+	if w == 1 {
+		screen.SetContent(x, y, '▶', nil, style)
+		return
+	}
+	screen.SetContent(x, y, '▶', nil, style)
+	screen.SetContent(x+w-1, y, '◀', nil, style)
+	label := []rune(b.GetLabel())
+	inner := w - 2
+	if inner <= 0 || len(label) == 0 {
+		return
+	}
+	start := x + 1 + (inner-len(label))/2
+	if start < x+1 {
+		start = x + 1
+	}
+	for i, r := range label {
+		xx := start + i
+		if xx >= x+1 && xx <= x+w-2 {
+			screen.SetContent(xx, y, r, nil, style)
+		}
+	}
+}
+
+func bindButtonKeys(b *tview.Button) {
+	b.SetInputCapture(func(ev *tcell.EventKey) *tcell.EventKey {
+		switch ev.Key() {
+		case tcell.KeyRune:
+			if ev.Rune() == ' ' {
+				return tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone)
+			}
+		case tcell.KeyRight, tcell.KeyDown:
+			return tcell.NewEventKey(tcell.KeyTab, 0, tcell.ModNone)
+		case tcell.KeyLeft, tcell.KeyUp:
+			return tcell.NewEventKey(tcell.KeyBacktab, 0, tcell.ModNone)
+		}
+		return ev
+	})
+}
+
+func dialogButton(label string, primary bool, action func()) *dialogBtn {
 	bg, fg, selFg := colCancelBg, colCancelFg, colCancelSelFg
 	if primary {
 		bg, fg, selFg = colOKBg, colOKFg, colOKSelFg
@@ -157,16 +227,11 @@ func dialogButton(label string, primary bool, action func()) *tview.Button {
 	b := tview.NewButton(tr(label)).SetSelectedFunc(action)
 	b.SetStyle(tcell.StyleDefault.Foreground(fg).Background(bg))
 	b.SetActivatedStyle(tcell.StyleDefault.Foreground(selFg).Background(bg).Bold(true))
-	b.SetInputCapture(func(ev *tcell.EventKey) *tcell.EventKey {
-		if ev.Key() == tcell.KeyRune && ev.Rune() == ' ' {
-			return tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone)
-		}
-		return ev
-	})
-	return b
+	bindButtonKeys(b)
+	return &dialogBtn{Button: b}
 }
 
-func dialogButtonRow(buttons ...*tview.Button) *tview.Flex {
+func dialogButtonRow(buttons ...*dialogBtn) *tview.Flex {
 	width := 0
 	for _, b := range buttons {
 		if w := tview.TaggedStringWidth(b.GetLabel()) + 4; w > width {
@@ -255,10 +320,30 @@ func (a *App) showFramedDialog(title string, content tview.Primitive, width, hei
 		SetRows(0, height, 0).
 		SetColumns(0, width, 0).
 		AddItem(frame, 1, 1, 1, 1, 0, 0, true)
+	a.dialogGrid = grid
 	a.showDialog(grid)
 	if focus != nil {
 		a.app.SetFocus(focus)
 	}
+}
+
+func (a *App) resizeDialog(height int) {
+	if a.dialogGrid == nil {
+		return
+	}
+	maxHeight := 22
+	if a.screen != nil {
+		if _, h := a.screen.Size(); h > 0 {
+			maxHeight = h - 2
+		}
+	}
+	if height > maxHeight {
+		height = maxHeight
+	}
+	if height < 8 {
+		height = 8
+	}
+	a.dialogGrid.SetRows(0, height, 0)
 }
 
 func (a *App) activateModal() {
@@ -304,6 +389,14 @@ func (a *App) confirmQuit() {
 }
 
 func (a *App) inputDialog(title, label, initial, hint string, accept func(string)) {
+	a.inputDialogOpts(title, label, initial, hint, accept, false)
+}
+
+func (a *App) inputDialogWithClear(title, label, initial, hint string, accept func(string)) {
+	a.inputDialogOpts(title, label, initial, hint, accept, true)
+}
+
+func (a *App) inputDialogOpts(title, label, initial, hint string, accept func(string), withClear bool) {
 	title = translateText(title)
 	label = translateText(label)
 	hint = translateText(hint)
@@ -324,6 +417,26 @@ func (a *App) inputDialog(title, label, initial, hint string, accept func(string
 	}
 	okBtn := dialogButton("OK", true, apply)
 	cancelBtn := dialogButton("Отмена", false, a.closeDialog)
+
+	var clearBtn *tview.Button
+	if withClear {
+		clearBtn = tview.NewButton("×")
+		clearBtn.SetStyle(tcell.StyleDefault.Foreground(colDialogDim).Background(colFieldBg))
+		clearBtn.SetActivatedStyle(tcell.StyleDefault.Foreground(colError).Background(colFieldBg).Bold(true))
+		clearBtn.SetSelectedFunc(func() {
+			field.SetText("")
+			apply()
+		})
+		bindButtonKeys(clearBtn)
+		clearBtn.SetExitFunc(func(key tcell.Key) {
+			switch key {
+			case tcell.KeyTab:
+				a.app.SetFocus(okBtn)
+			case tcell.KeyBacktab:
+				a.app.SetFocus(field)
+			}
+		})
+	}
 
 	field.SetDoneFunc(func(key tcell.Key) {
 		switch key {
@@ -352,6 +465,11 @@ func (a *App) inputDialog(title, label, initial, hint string, accept func(string
 		}
 	})
 
+	inputRow := tview.NewFlex().AddItem(field, 0, 1, true)
+	if clearBtn != nil {
+		inputRow.AddItem(clearBtn, 3, 0, false)
+	}
+
 	hintView := tview.NewTextView()
 	hintView.SetDynamicColors(true)
 	hintView.SetBackgroundColor(colDialogBg)
@@ -361,7 +479,7 @@ func (a *App) inputDialog(title, label, initial, hint string, accept func(string
 
 	content := tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(hintView, 1, 0, false).
-		AddItem(field, 1, 0, true).
+		AddItem(inputRow, 1, 0, true).
 		AddItem(nil, 1, 0, false).
 		AddItem(dialogButtonRow(okBtn, cancelBtn), 1, 0, false)
 

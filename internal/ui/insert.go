@@ -103,7 +103,7 @@ func (p *InsertPage) build() {
 	p.fields = tview.NewFlex().SetDirection(tview.FlexRow)
 	p.fields.SetBorder(true)
 	p.fields.SetBorderColor(colFocus)
-	p.fields.SetTitle(tr(" Значения "))
+	p.fields.SetTitle(windowTitle(tr(" Значения "), true))
 	p.fields.SetTitleColor(colTitle)
 
 	p.status = tview.NewTextView()
@@ -111,7 +111,7 @@ func (p *InsertPage) build() {
 	p.status.SetTextColor(colStatusFg)
 	p.status.SetWrap(false)
 
-	p.hints = newHintView()
+	p.hints = newHintView(p.app)
 	p.hints.SetBackgroundColor(colHintBg)
 	p.hints.SetTextColor(colHintFg)
 	p.hints.SetHints(
@@ -292,7 +292,7 @@ func (p *InsertPage) save() {
 }
 
 func (p *InsertPage) relocalize() {
-	p.fields.SetTitle(tr(" Значения "))
+	p.fields.SetTitle(windowTitle(tr(" Значения "), true))
 	p.restyle()
 	p.updateHead()
 	p.updateStatus()

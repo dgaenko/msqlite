@@ -14,46 +14,108 @@ import (
 
 // DataPage displays rows of a table or view.
 type DataPage struct {
-	app     *App
-	db      *db.Database
-	obj     db.Object
-	cols    []db.Column
-	size    int
-	offset  int
-	total   int64
-	order   int
-	desc    bool
-	filter  string
-	selCol  int
-	selRow  int
-	rows    []db.Row
-	rowIDs  []int64
-	canEdit bool
-	err     error
-	notice  string
-	search  string
+	app         *App
+	db          *db.Database
+	obj         db.Object
+	cols        []db.Column
+	size        int
+	offset      int
+	total       int64
+	order       int
+	desc        bool
+	filter      string
+	filterConds []filterCondition
+	selCol      int
+	selRow      int
+	rows        []db.Row
+	rowIDs      []int64
+	canEdit     bool
+	err         error
+	notice      string
+	search      string
 
-	root    *tview.Flex
-	header  *tview.TextView
-	table   *tview.Table
-	status  *tview.TextView
-	preview *tview.TextView
-	hints   *hintView
+	root      *tview.Flex
+	header    *tview.TextView
+	table     *tview.Table
+	grid      *columnLineTable
+	status    *tview.TextView
+	preview   *tview.TextView
+	hints     *hintView
+	colWidths map[int]int
 }
 
 func newDataPage(a *App, d *db.Database, obj db.Object, cols []db.Column, size int) *DataPage {
 	p := &DataPage{
-		app:    a,
-		db:     d,
-		obj:    obj,
-		cols:   cols,
-		size:   size,
-		order:  -1,
-		selCol: 1,
+		app:       a,
+		db:        d,
+		obj:       obj,
+		cols:      cols,
+		size:      size,
+		order:     -1,
+		selCol:    1,
+		colWidths: make(map[int]int),
 	}
 	p.setObject(obj)
+	p.loadColumnWidths()
 	p.build()
 	return p
+}
+
+const rowNumberColumnKey = "\x00row"
+
+func columnWidthKey(path, table string) string {
+	return path + "\x00" + table
+}
+
+func (a *App) dataColumnWidths(path, table string) map[string]int {
+	if a == nil {
+		return nil
+	}
+	return a.columnWidths[columnWidthKey(path, table)]
+}
+
+func (a *App) setDataColumnWidth(path, table, col string, width int) {
+	if a == nil {
+		return
+	}
+	if a.columnWidths == nil {
+		a.columnWidths = make(map[string]map[string]int)
+	}
+	key := columnWidthKey(path, table)
+	m := a.columnWidths[key]
+	if m == nil {
+		m = make(map[string]int)
+		a.columnWidths[key] = m
+	}
+	m[col] = width
+}
+
+func (p *DataPage) columnKey(col int) string {
+	if col == 0 {
+		return rowNumberColumnKey
+	}
+	if col < 0 || col > len(p.cols) {
+		return ""
+	}
+	return p.cols[col-1].Name
+}
+
+func (p *DataPage) loadColumnWidths() {
+	if p.db == nil || p.app == nil {
+		return
+	}
+	m := p.app.dataColumnWidths(p.db.Path, p.obj.Name)
+	if m == nil {
+		return
+	}
+	if w := m[rowNumberColumnKey]; w > 0 {
+		p.colWidths[0] = clampColumnWidth(w)
+	}
+	for i, c := range p.cols {
+		if w := m[c.Name]; w > 0 {
+			p.colWidths[i+1] = clampColumnWidth(w)
+		}
+	}
 }
 
 func (p *DataPage) setObject(obj db.Object) {
@@ -74,7 +136,10 @@ func (p *DataPage) build() {
 	styleTable(p.table)
 	p.table.SetSeparator(columnLineSeparator(p.app.colLines))
 	p.table.SetBorder(true)
-	p.table.SetTitle(tr(" Данные "))
+	p.table.SetBorderPadding(0, 0, 1, 1)
+	p.table.SetTitle(windowTitle(tr(" Данные "), true))
+	p.table.SetFocusFunc(func() { p.table.SetTitle(windowTitle(tr(" Данные "), true)) })
+	p.table.SetBlurFunc(func() { p.table.SetTitle(windowTitle(tr(" Данные "), false)) })
 	p.table.SetBorderColor(colBorder)
 	p.table.SetTitleColor(colTitle)
 	p.table.SetSelectedFunc(func(row, col int) { p.editCellAt(row, col) })
@@ -98,7 +163,7 @@ func (p *DataPage) build() {
 	p.preview.SetTextColor(colDim)
 	p.preview.SetWrap(false)
 
-	p.hints = newHintView()
+	p.hints = newHintView(p.app)
 	p.hints.SetBackgroundColor(colHintBg)
 	p.hints.SetTextColor(colHintFg)
 	p.hints.SetHints(
@@ -113,9 +178,22 @@ func (p *DataPage) build() {
 		"Esc", "Назад",
 	)
 
+	p.grid = &columnLineTable{
+		Table:      p.table,
+		enabled:    func() bool { return p.app.colLines },
+		scrollbars: true,
+		fixedRows:  2,
+		fixedCols:  1,
+		onResize: func(col, width int) {
+			p.setColumnWidth(col, width)
+		},
+		onDragEnd: func() {
+			p.app.persistSettings()
+		},
+	}
 	p.root = tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(p.header, 1, 0, false).
-		AddItem(&columnLineTable{Table: p.table, enabled: func() bool { return p.app.colLines }}, 0, 1, true).
+		AddItem(p.grid, 0, 1, true).
 		AddItem(p.status, 1, 0, false).
 		AddItem(p.preview, 1, 0, false).
 		AddItem(p.hints, 1, 0, false)
@@ -134,44 +212,187 @@ func columnLineSeparator(enabled bool) rune {
 	return ' '
 }
 
+type columnSeparator struct {
+	x, col, width int
+}
+
 type columnLineTable struct {
 	*tview.Table
-	enabled func() bool
+	enabled    func() bool
+	scrollbars bool
+	fixedRows  int
+	fixedCols  int
+	onResize   func(col, width int)
+	onDragEnd  func()
+	seps       []columnSeparator
+	scroll     tableScroll
+	scrollDrag byte
+	scrollGrab int
+	dragging   bool
+	dragCol    int
+	dragX0     int
+	dragW0     int
+	skipClick  bool
 }
 
 func (t *columnLineTable) Draw(screen tcell.Screen) {
 	t.Table.Draw(screen)
-	if t.enabled == nil || !t.enabled() {
-		return
-	}
+	t.seps = t.seps[:0]
 	x, y, width, height := t.Table.GetInnerRect()
-	if width <= 0 || height <= 1 {
-		return
-	}
-	var all, matched []int
-	for xx := x; xx < x+width; xx++ {
-		first, _, _, _ := screen.GetContent(xx, y)
-		if first != tview.Borders.Vertical {
-			continue
+	if width > 0 && height > 0 {
+		start := x
+		_, col := t.Table.CellAt(x, y)
+		for xx := x + 1; xx < x+width; xx++ {
+			_, next := t.Table.CellAt(xx, y)
+			if next == col {
+				continue
+			}
+			if col >= 0 && next >= 0 {
+				t.seps = append(t.seps, columnSeparator{x: xx - 1, col: col, width: xx - 1 - start})
+			}
+			start = xx
+			col = next
 		}
-		all = append(all, xx)
-		second, _, _, _ := screen.GetContent(xx, y+1)
-		if second == tview.Borders.Vertical {
-			matched = append(matched, xx)
-		}
 	}
-	columns := matched
-	if len(columns) == 0 {
-		columns = all
+	if t.scrollbars {
+		t.drawScrollbars(screen)
 	}
-	if len(columns) == 0 {
+	if t.enabled == nil || !t.enabled() || height <= 1 {
 		return
 	}
 	style := tcell.StyleDefault.Foreground(colBorder).Background(colPanelBg)
-	for _, xx := range columns {
+	for _, s := range t.seps {
 		for yy := y; yy < y+height; yy++ {
-			screen.SetContent(xx, yy, tview.Borders.Vertical, nil, style)
+			screen.SetContent(s.x, yy, tview.Borders.Vertical, nil, style)
 		}
+	}
+}
+
+func (t *columnLineTable) MouseHandler() func(action tview.MouseAction, event *tcell.EventMouse, setFocus func(p tview.Primitive)) (bool, tview.Primitive) {
+	if t.onResize == nil && !t.scrollbars {
+		return t.Table.MouseHandler()
+	}
+	return t.WrapMouseHandler(func(action tview.MouseAction, event *tcell.EventMouse, setFocus func(p tview.Primitive)) (bool, tview.Primitive) {
+		if t.skipClick {
+			t.skipClick = false
+			if action == tview.MouseLeftClick {
+				return true, nil
+			}
+		}
+		x, y := event.Position()
+		if t.scrollDrag != 0 {
+			switch action {
+			case tview.MouseMove:
+				if event.Buttons()&tcell.ButtonPrimary != 0 {
+					if t.scrollDrag == 'v' {
+						t.scrollVerticalTo(y, t.scrollGrab)
+					} else {
+						t.scrollHorizontalTo(x, t.scrollGrab)
+					}
+				}
+				return true, t
+			case tview.MouseLeftUp:
+				t.scrollDrag = 0
+				t.skipClick = true
+				return true, nil
+			default:
+				return true, t
+			}
+		}
+		if t.dragging {
+			switch action {
+			case tview.MouseMove:
+				if event.Buttons()&tcell.ButtonPrimary != 0 {
+					t.onResize(t.dragCol, t.dragW0+x-t.dragX0)
+				}
+				return true, t
+			case tview.MouseLeftUp:
+				t.dragging = false
+				t.skipClick = true
+				if t.onDragEnd != nil {
+					t.onDragEnd()
+				}
+				return true, nil
+			default:
+				return true, t
+			}
+		}
+		if action == tview.MouseLeftDown {
+			if handled, capture := t.startScrollbarDrag(x, y); handled {
+				setFocus(t.Table)
+				return true, capture
+			}
+			_, by, _, bh := t.Table.GetInnerRect()
+			if y >= by && y < by+bh && t.onResize != nil {
+				for _, s := range t.seps {
+					if x == s.x {
+						t.dragging = true
+						t.dragCol = s.col
+						t.dragX0 = x
+						t.dragW0 = s.width
+						return true, t
+					}
+				}
+			}
+		}
+		return t.Table.MouseHandler()(action, event, setFocus)
+	})
+}
+
+const (
+	minColumnWidth = 2
+	maxColumnWidth = 300
+)
+
+func clampColumnWidth(width int) int {
+	if width < minColumnWidth {
+		return minColumnWidth
+	}
+	if width > maxColumnWidth {
+		return maxColumnWidth
+	}
+	return width
+}
+
+func (p *DataPage) setColumnWidth(col, width int) {
+	if col < 0 || col > len(p.cols) {
+		return
+	}
+	width = clampColumnWidth(width)
+	if p.colWidths[col] == width {
+		return
+	}
+	p.colWidths[col] = width
+	if p.db != nil {
+		p.app.setDataColumnWidth(p.db.Path, p.obj.Name, p.columnKey(col), width)
+	}
+	p.applyColumnWidth(col)
+}
+
+func (p *DataPage) applyColumnWidth(col int) {
+	width, ok := p.colWidths[col]
+	if !ok || col < 0 || col > len(p.cols) {
+		return
+	}
+	rows := p.table.GetRowCount()
+	for r := 0; r < rows; r++ {
+		cell := p.table.GetCell(r, col)
+		if cell == nil {
+			continue
+		}
+		cell.SetMaxWidth(width)
+		cell.SetExpansion(0)
+		if r == 0 {
+			if w := tview.TaggedStringWidth(cell.Text); w < width {
+				cell.SetText(cell.Text + strings.Repeat(" ", width-w))
+			}
+		}
+	}
+}
+
+func (p *DataPage) applyColumnWidths() {
+	for col := range p.colWidths {
+		p.applyColumnWidth(col)
 	}
 }
 
@@ -318,16 +539,23 @@ func (p *DataPage) populate() {
 	p.table.SetCell(1, 0, tview.NewTableCell("").
 		SetTextColor(colDim).SetSelectable(false))
 
+	filteredCols := filterColumnIndexes(p.filter, p.cols)
 	for i, c := range p.cols {
 		name := c.Name
 		color := colTitle
+		if filteredCols[i] {
+			name += " ⏚"
+			color = colBlob
+		}
 		if i == p.order {
 			if p.desc {
 				name += " ▼"
 			} else {
 				name += " ▲"
 			}
-			color = colOK
+			if !filteredCols[i] {
+				color = colOK
+			}
 		}
 		idx := i
 		p.table.SetCell(0, i+1, tview.NewTableCell(name).
@@ -377,6 +605,8 @@ func (p *DataPage) populate() {
 			p.table.SetCell(r+2, c+1, tc)
 		}
 	}
+
+	p.applyColumnWidths()
 
 	if len(p.rows) > 0 {
 		col := p.selCol
@@ -612,16 +842,16 @@ func (p *DataPage) prevPage() {
 	p.Load()
 }
 
-func (p *DataPage) lastPage() {
-	if p.total == 0 {
+func (p *DataPage) selectDataRow(row int) {
+	if len(p.rows) == 0 {
 		return
 	}
-	last := int((p.total - 1) / int64(p.size) * int64(p.size))
-	if last == p.offset {
-		return
+	row = clampInt(row, 0, len(p.rows)-1)
+	col := p.selCol
+	if col < 1 || col > len(p.cols) {
+		col = 1
 	}
-	p.offset = last
-	p.Load()
+	p.table.Select(row+2, col)
 }
 
 func (p *DataPage) sortSelected() {
@@ -670,13 +900,12 @@ func (p *DataPage) HandleKey(ev *tcell.EventKey) bool {
 		p.nextPage()
 		return true
 	case tcell.KeyHome:
-		if p.offset != 0 {
-			p.offset = 0
-			p.Load()
-		}
+		p.selectDataRow(0)
 		return true
 	case tcell.KeyEnd:
-		p.lastPage()
+		if len(p.rows) > 0 {
+			p.selectDataRow(len(p.rows) - 1)
+		}
 		return true
 	case tcell.KeyInsert:
 		p.openInsert()
@@ -707,6 +936,9 @@ func (p *DataPage) applyFilter(filter string) {
 		return
 	}
 	p.filter = filter
+	if filter == "" {
+		p.filterConds = nil
+	}
 	p.offset = 0
 	p.selRow = 0
 	if filter != "" {
@@ -837,7 +1069,7 @@ func (p *DataPage) duplicateSelectedRow() {
 }
 
 func (p *DataPage) relocalize() {
-	p.table.SetTitle(tr(" Данные "))
+	p.table.SetTitle(windowTitle(tr(" Данные "), p.table.HasFocus()))
 	p.restyle()
 }
 

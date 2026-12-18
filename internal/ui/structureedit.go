@@ -97,7 +97,7 @@ func (p *StructurePage) addColumnDialog() {
 	nameField.SetFieldBackgroundColor(colFieldBg)
 	nameField.SetFieldTextColor(colText)
 
-	typeDD := tview.NewDropDown().SetLabel(tr("Тип: ")).SetLabelWidth(10)
+	typeDD := newArrowDropDown(tr("Тип: "), 10)
 	typeDD.SetUseStyleTags(false)
 	typeDD.SetOptions(sqlColumnTypes, nil)
 	typeDD.SetCurrentOption(1)
@@ -130,7 +130,7 @@ func (p *StructurePage) addColumnDialog() {
 	hint.SetWrap(false)
 	hint.SetText("[" + colorName(colDialogDim) + "]" + tr("Для NOT NULL у существующей таблицы обычно нужен DEFAULT"))
 
-	var okBtn, cancelBtn *tview.Button
+	var okBtn, cancelBtn *dialogBtn
 	submit := func() {
 		name := strings.TrimSpace(nameField.GetText())
 		if name == "" {
@@ -231,7 +231,7 @@ func (p *StructurePage) renameColumnDialog() {
 	for i, c := range p.cols {
 		names[i] = c.Name
 	}
-	columnDD := tview.NewDropDown().SetLabel(tr("Колонка: ")).SetLabelWidth(10)
+	columnDD := newArrowDropDown(tr("Колонка: "), 10)
 	columnDD.SetUseStyleTags(false)
 	columnDD.SetOptions(names, nil)
 	columnDD.SetCurrentOption(0)
@@ -256,7 +256,7 @@ func (p *StructurePage) renameColumnDialog() {
 	hint.SetWrap(false)
 	hint.SetText("[" + colorName(colDialogDim) + "]" + tr("Enter — переименовать · Esc — отмена"))
 
-	var okBtn, cancelBtn *tview.Button
+	var okBtn, cancelBtn *dialogBtn
 	submit := func() {
 		index, _ := columnDD.GetCurrentOption()
 		newName := strings.TrimSpace(nameField.GetText())
@@ -332,7 +332,7 @@ func (p *StructurePage) dropColumnDialog() {
 	for i, c := range p.cols {
 		names[i] = c.Name
 	}
-	columnDD := tview.NewDropDown().SetLabel(tr("Колонка: ")).SetLabelWidth(10)
+	columnDD := newArrowDropDown(tr("Колонка: "), 10)
 	columnDD.SetUseStyleTags(false)
 	columnDD.SetOptions(names, nil)
 	columnDD.SetCurrentOption(0)
@@ -351,7 +351,7 @@ func (p *StructurePage) dropColumnDialog() {
 	hint.SetWrap(false)
 	hint.SetText("[" + colorName(colDialogDim) + "]" + tr("Данные выбранной колонки будут удалены"))
 
-	var okBtn, cancelBtn *tview.Button
+	var okBtn, cancelBtn *dialogBtn
 	submit := func() {
 		index, _ := columnDD.GetCurrentOption()
 		if index < 0 || index >= len(p.cols) {

@@ -55,8 +55,10 @@ TUI-менеджер SQLite в стиле Midnight Commander / Far Manager. По
 - Определение баз по заголовку SQLite, а не по расширению файла.
 - Сплеш-экран с авторами при запуске (закрывается через 3 секунды или любой
   клавишей; отключается флагом `-no-splash` или в разделе «Интерфейс»).
-- Мышь: выбор панели, строки, ячейки и кнопок в диалогах; в меню `F9`
-  кликабельны разделы верхней строки и пункты подменю.
+- Мышь: выбор панели, строки, ячейки и кнопок в диалогах; перетаскиваются
+  граница между панелями и разделители столбцов таблицы данных; кликабельны
+  кнопки-подсказки в нижней строке; в меню `F9` кликабельны разделы верхней
+  строки и пункты подменю.
 
 ## Скриншоты
 
@@ -200,6 +202,14 @@ msqlite -dump file.db > backup.sql
 | `F10`, `Alt+X` | выход (с подтверждением) |
 | `Esc` | выход с подтверждением (на подэкранах — назад) |
 
+Ширина панелей «Базы и папки» / «Таблицы и представления» меняется
+перетаскиванием мышью границы между ними и запоминается в настройках.
+Содержимое панелей отделено от верхней и нижней рамки отступом в одну строку, а от левой рамки — одним пробелом.
+Если записей больше, чем помещается в видимую область, на правой границе
+панели показывается полоса прокрутки, которую можно перетаскивать мышью.
+В диалоге фильтра объектов (`/`) крестик «×» в конце строки ввода сразу
+сбрасывает фильтр.
+
 ### Просмотр данных
 
 | Клавиша | Действие |
@@ -210,16 +220,23 @@ msqlite -dump file.db > backup.sql
 | `Ctrl+Z` / `Ctrl+Y` | отменить / повторить правку или удаление строки |
 | `Ins` | вставить строку |
 | `Del` | удалить строку (с подтверждением) |
-| `F6` | фильтр: конструктор `WHERE` (колонка, оператор, значение) или ручной ввод; пусто сбрасывает фильтр |
+| `F6` | фильтр: конструктор `WHERE` (несколько колонок, объединение И/ИЛИ) или ручной ввод; пусто сбрасывает фильтр |
 | `Ctrl+R` | сбросить фильтр |
 | `F7` / `PgUp` | предыдущая страница |
 | `PgDn` | следующая страница |
-| `Home` / `End` | первая / последняя страница |
+| `Home` / `End` | первая / последняя строка текущей страницы |
 | `s` / клик по заголовку | сортировка колонки: ASC → DESC → без сортировки |
 | `F3` | структура таблицы |
 | `Ctrl+F` | поиск по текущей странице данных |
 | `F5` | перечитать данные |
 | `Esc` | назад |
+
+Ширина столбцов таблицы меняется перетаскиванием мышью разделителя
+(вертикальной линии) между столбцами и запоминается для этой базы и таблицы.
+Колонки, участвующие в активном фильтре, отмечаются в заголовке таблицы
+символом `⏚` и выделяются отдельным цветом.
+Если строки или столбцы не помещаются на экран, на правой и нижней границе
+рамки таблицы показываются полосы прокрутки; их можно перетаскивать мышью.
 
 Редактор ячейки подстраивает размер под тип: числовые поля открываются в
 компактном окне (сохранение по `Enter`), строковые — в большом, BLOB и прочие
@@ -310,6 +327,8 @@ msqlite -dump file.db > backup.sql
 - вертикальные разделители колонок таблицы;
 - режим по умолчанию (только чтение / чтение-запись);
 - запоминание последнего открытого каталога (можно отключить);
+- ширина панелей на главном экране;
+- ширина столбцов таблиц (по базе и таблице);
 - показ сплэша при запуске;
 - история SQL-запросов (до 200).
 
@@ -475,8 +494,10 @@ are static and have no external dependencies.
 - Detect databases by their SQLite header rather than the file extension.
 - Splash screen with the authors on startup (closes after 3 seconds or any key;
   disabled with `-no-splash` or in the "Interface" section).
-- Mouse: select panels, rows, cells and dialog buttons; in the `F9` menu, the
-  top-row sections and submenu items are clickable.
+- Mouse: select panels, rows, cells and dialog buttons; drag the border between
+  the main panels and column separators in the data view to resize them; footer
+  hint buttons are clickable; in the `F9` menu, the top-row sections and
+  submenu items are clickable.
 
 ## Screenshots
 
@@ -620,6 +641,11 @@ current mode is displayed in the header.
 | `F10`, `Alt+X` | exit (with confirmation) |
 | `Esc` | exit with confirmation (back on sub-screens) |
 
+The width of the "Databases and folders" / "Tables and views" panels is
+changed by dragging the border between them with the mouse and is saved in the
+settings. In the object filter dialog (`/`), the “×” at the end of the input
+line resets the filter immediately.
+
 ### Data browser
 
 | Key | Action |
@@ -630,16 +656,23 @@ current mode is displayed in the header.
 | `Ctrl+Z` / `Ctrl+Y` | undo / redo a cell edit or row deletion |
 | `Ins` | insert a row |
 | `Del` | delete a row (with confirmation) |
-| `F6` | filter: `WHERE` builder (column, operator, value) or manual input; empty resets the filter |
+| `F6` | filter: `WHERE` builder (multiple columns, AND/OR) or manual input; empty resets the filter |
 | `Ctrl+R` | reset the filter |
 | `F7` / `PgUp` | previous page |
 | `PgDn` | next page |
-| `Home` / `End` | first / last page |
+| `Home` / `End` | first / last row of the current page |
 | `s` / header click | sort a column: ASC → DESC → unsorted |
 | `F3` | table schema |
 | `Ctrl+F` | search the current data page |
 | `F5` | reload data |
 | `Esc` | back |
+
+Table column widths are changed by dragging the separator (vertical line)
+between columns with the mouse and are remembered for that database and table.
+Columns used in the active filter are marked with `⏚` and highlighted with a
+distinct color in the table header.
+When rows or columns do not fit on screen, scrollbars appear on the right and
+bottom table frame borders; they can be dragged with the mouse.
 
 The cell editor adjusts its size to the value type: numeric fields open in a
 compact window (save with `Enter`), strings in a large one, BLOBs and other
@@ -713,7 +746,7 @@ select items with `↑`/`↓`, execute with `Enter`, close with `Esc`. Sections:
 ### Dialogs
 
 All dialogs have `OK` and `Cancel` buttons. `Enter` or `Space` activates the
-selected button, `Tab` / arrows switch buttons, `Esc` closes the dialog. The
+selected button, `Tab` / `Shift+Tab` / arrows switch buttons, `Esc` closes the dialog. The
 active button is highlighted in yellow. SQL query results show vertical column
 separators; they are disabled in `F9` → "Interface" → "Column separators".
 
@@ -728,6 +761,8 @@ Interface settings are saved automatically to `~/.config/msqlite/config.json`:
 - vertical table column separators;
 - default mode (read-only / read-write);
 - remember the last opened directory (can be disabled);
+- width of the main screen panels;
+- table column widths (per database and table);
 - show the splash screen on startup;
 - SQL query history (up to 200).
 

@@ -173,10 +173,10 @@ func (a *App) setLanguage(code string) {
 // relocalize updates static texts after a language change.
 func (a *App) relocalize() {
 	if a.dbList != nil {
-		a.dbList.SetTitle(tr(" Базы и папки "))
+		a.dbList.SetTitle(windowTitle(tr(" Базы и папки "), a.focus == 0))
 	}
 	if a.table != nil {
-		a.table.SetTitle(tr(" Таблицы и представления "))
+		a.table.SetTitle(windowTitle(tr(" Таблицы и представления "), a.focus == 1))
 	}
 	a.panelFocused(a.focus)
 	if a.current != nil {

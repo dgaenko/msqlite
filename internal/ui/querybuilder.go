@@ -25,7 +25,7 @@ func (p *SQLPage) openQueryBuilder() {
 		selected = make(map[int]bool)
 	)
 
-	tableDD := tview.NewDropDown().SetLabel(tr("Таблица: ")).SetLabelWidth(12)
+	tableDD := newArrowDropDown(tr("Таблица: "), 12)
 	tableNames := make([]string, len(tables))
 	for i, obj := range tables {
 		tableNames[i] = obj.Name
@@ -47,9 +47,9 @@ func (p *SQLPage) openQueryBuilder() {
 	whereField := tview.NewInputField().SetLabel("WHERE: ").SetLabelWidth(12)
 	whereField.SetPlaceholder(tr("условие (необязательно)"))
 
-	orderDD := tview.NewDropDown().SetLabel("ORDER BY: ").SetLabelWidth(10)
+	orderDD := newArrowDropDown("ORDER BY: ", 10)
 	orderDD.SetUseStyleTags(false)
-	dirDD := tview.NewDropDown().SetLabel(" ").SetLabelWidth(1)
+	dirDD := newArrowDropDown(" ", 1)
 	dirDD.SetUseStyleTags(false)
 	dirDD.SetOptions([]string{"ASC", "DESC"}, nil)
 	dirDD.SetCurrentOption(0)
@@ -57,7 +57,7 @@ func (p *SQLPage) openQueryBuilder() {
 	limitField := tview.NewInputField().SetLabel("LIMIT: ").SetLabelWidth(12)
 	limitField.SetPlaceholder(tr("без ограничения"))
 
-	for _, dd := range []*tview.DropDown{tableDD, orderDD, dirDD} {
+	for _, dd := range []*arrowDropDown{tableDD, orderDD, dirDD} {
 		dd.SetLabelColor(colDialogTitle)
 		dd.SetBackgroundColor(colDialogBg)
 		dd.SetFieldBackgroundColor(colFieldBg)

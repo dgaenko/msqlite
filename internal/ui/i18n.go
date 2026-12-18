@@ -336,9 +336,15 @@ var enText = map[string]string{
 	"Хеш: ": "Hash: ",
 
 	// Filter builder.
-	"Колонка: ":       "Column: ",
-	"Оператор: ":      "Operator: ",
-	"Значение: ":      "Value: ",
+	"Колонка: ":  "Column: ",
+	"Оператор: ": "Operator: ",
+	"Значение: ": "Value: ",
+	"Где":        "Where",
+	"Оп: ":       "Op: ",
+	"Знач: ":     "Val: ",
+	"И":          "AND",
+	"ИЛИ":        "OR",
+	"Условия объединяются через И/ИЛИ · «Добавить» — ещё колонка · вручную — WHERE": "Conditions are joined with AND/OR · “Add” — one more column · manual WHERE",
 	"значение":        "value",
 	"выражение WHERE": "WHERE expression",
 	"Фильтр · %s":     "Filter · %s",

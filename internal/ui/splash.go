@@ -49,7 +49,7 @@ func (a *App) buildSplash() tview.Primitive {
 	v.SetTextColor(fg)
 	v.SetBorder(true)
 	v.SetBorderColor(border)
-	v.SetTitle(" msqlite ")
+	v.SetTitle(windowTitle(" msqlite ", true))
 	v.SetTitleColor(title)
 	v.SetTitleAlign(tview.AlignCenter)
 	v.SetText(text)

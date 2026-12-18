@@ -47,7 +47,7 @@ func (a *App) createTableDialog() {
 	columnsList.SetWrapAround(true)
 
 	colName := tview.NewInputField().SetLabel(tr("Имя: ")).SetLabelWidth(8)
-	colType := tview.NewDropDown().SetLabel(tr("Тип: ")).SetLabelWidth(6)
+	colType := newArrowDropDown(tr("Тип: "), 6)
 	colType.SetUseStyleTags(false)
 	colType.SetOptions(sqlColumnTypes, nil)
 	colType.SetCurrentOption(1)
@@ -400,7 +400,7 @@ func (a *App) createViewDialog() {
 	hint.SetWrap(false)
 	hint.SetText("[" + colorName(colDialogDim) + "]" + tr("CREATE VIEW имя AS <SELECT> · Ctrl+S — создать"))
 
-	var okBtn, cancelBtn *tview.Button
+	var okBtn, cancelBtn *dialogBtn
 	submit := func() {
 		name := strings.TrimSpace(nameField.GetText())
 		query := strings.TrimSpace(queryArea.GetText())

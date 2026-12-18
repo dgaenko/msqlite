@@ -772,7 +772,7 @@ func (a *App) showTextDialog(title, text string) {
 	tv.SetBorder(true)
 	tv.SetBorderColor(colDialogBorder)
 	tv.SetTitleColor(colDialogTitle)
-	tv.SetTitle(" " + esc(title) + tr("  · Esc — закрыть "))
+	tv.SetTitle(windowTitle(esc(title)+tr(" · Esc — закрыть "), true))
 	tv.SetText(text)
 	grid := tview.NewGrid().
 		SetRows(1, 0, 1).
