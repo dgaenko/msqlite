@@ -344,7 +344,7 @@ var enText = map[string]string{
 	"Знач: ":     "Val: ",
 	"И":          "AND",
 	"ИЛИ":        "OR",
-	"Условия объединяются через И/ИЛИ · «Добавить» — ещё колонка · вручную — WHERE": "Conditions are joined with AND/OR · “Add” — one more column · manual WHERE",
+	"И/ИЛИ · ( ) — группы · «Добавить» — условие · WHERE — вручную": "AND/OR · ( ) — groups · “Add” — condition · WHERE — manual",
 	"значение":        "value",
 	"выражение WHERE": "WHERE expression",
 	"Фильтр · %s":     "Filter · %s",

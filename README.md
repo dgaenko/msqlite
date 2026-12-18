@@ -220,7 +220,7 @@ msqlite -dump file.db > backup.sql
 | `Ctrl+Z` / `Ctrl+Y` | отменить / повторить правку или удаление строки |
 | `Ins` | вставить строку |
 | `Del` | удалить строку (с подтверждением) |
-| `F6` | фильтр: конструктор `WHERE` (несколько колонок, объединение И/ИЛИ) или ручной ввод; пусто сбрасывает фильтр |
+| `F6` | фильтр: конструктор `WHERE` (несколько колонок, объединение И/ИЛИ, скобки) или ручной ввод; пусто сбрасывает фильтр |
 | `Ctrl+R` | сбросить фильтр |
 | `F7` / `PgUp` | предыдущая страница |
 | `PgDn` | следующая страница |
@@ -656,7 +656,7 @@ line resets the filter immediately.
 | `Ctrl+Z` / `Ctrl+Y` | undo / redo a cell edit or row deletion |
 | `Ins` | insert a row |
 | `Del` | delete a row (with confirmation) |
-| `F6` | filter: `WHERE` builder (multiple columns, AND/OR) or manual input; empty resets the filter |
+| `F6` | filter: `WHERE` builder (multiple columns, AND/OR, parentheses) or manual input; empty resets the filter |
 | `Ctrl+R` | reset the filter |
 | `F7` / `PgUp` | previous page |
 | `PgDn` | next page |

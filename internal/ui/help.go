@@ -37,7 +37,7 @@ const helpTextRU = `[yellow::b]Запуск[-:-:-]
   большое, BLOB и прочие типы — максимальное (Ctrl+S сохраняет, Tab — кнопки).
   Для текста доступны хеши: MD5, SHA-1, SHA-256, SHA-512 и bcrypt.
   [white]F3[-:-:-]            структура таблицы
-  [white]F6[-:-:-]            фильтр: конструктор WHERE (несколько колонок, И/ИЛИ) или ручной ввод
+  [white]F6[-:-:-]            фильтр: конструктор WHERE (несколько колонок, И/ИЛИ, скобки) или ручной ввод
   [white]Ctrl+R[-:-:-]        сбросить фильтр (или F6 → пусто → OK)
   [white]F7 / PgUp[-:-:-]     предыдущая страница
   [white]PgDn[-:-:-]          следующая страница
@@ -158,7 +158,7 @@ const helpTextEN = `[yellow::b]Startup[-:-:-]
   large, BLOB and other types — largest (Ctrl+S saves, Tab — buttons).
   Text values support hashes: MD5, SHA-1, SHA-256, SHA-512 and bcrypt.
   [white]F3[-:-:-]            table schema
-  [white]F6[-:-:-]            filter: WHERE builder (multiple columns, AND/OR) or manual input
+  [white]F6[-:-:-]            filter: WHERE builder (multiple columns, AND/OR, parentheses) or manual input
   [white]Ctrl+R[-:-:-]        reset filter (or F6 → empty → OK)
   [white]F7 / PgUp[-:-:-]     previous page
   [white]PgDn[-:-:-]          next page

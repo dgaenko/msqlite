@@ -36,6 +36,8 @@ type filterCondition struct {
 	op    int
 	value string
 	logic int
+	open  int
+	close int
 }
 
 func cloneFilterConditions(src []filterCondition) []filterCondition {
@@ -161,7 +163,11 @@ func buildFilterExpr(cols []db.Column, conditions []*filterCondition) string {
 				expr.WriteString(" AND ")
 			}
 		}
+		open := clampInt(c.open, 0, 2)
+		close := clampInt(c.close, 0, 2)
+		expr.WriteString(strings.Repeat("(", open))
 		expr.WriteString(part)
+		expr.WriteString(strings.Repeat(")", close))
 	}
 	return expr.String()
 }
@@ -256,7 +262,7 @@ func (a *App) filterDialog(p *DataPage) {
 	hintView.SetBackgroundColor(colDialogBg)
 	hintView.SetTextColor(colDialogDim)
 	hintView.SetWrap(false)
-	hintView.SetText("[" + colorName(colDialogDim) + "]" + tr("Условия объединяются через И/ИЛИ · «Добавить» — ещё колонка · вручную — WHERE") + "[-:-:-]")
+	hintView.SetText("[" + colorName(colDialogDim) + "]" + tr("И/ИЛИ · ( ) — группы · «Добавить» — условие · WHERE — вручную") + "[-:-:-]")
 
 	apply := func() {
 		expr := strings.TrimSpace(rawField.GetText())
@@ -305,6 +311,29 @@ func (a *App) filterDialog(p *DataPage) {
 			c.op = clampInt(c.op, 0, len(ops)-1)
 			row := tview.NewFlex()
 			var rowChain []tview.Primitive
+			openToggle := newParenToggle('(', clampInt(c.open, 0, 2), func(n int) {
+				conditions[ii].open = n
+				syncExpr()
+			})
+			openToggle.SetInputCapture(func(ev *tcell.EventKey) *tcell.EventKey {
+				switch ev.Key() {
+				case tcell.KeyEnter:
+					openToggle.Toggle()
+					return nil
+				case tcell.KeyRune:
+					if ev.Rune() == ' ' {
+						openToggle.Toggle()
+						return nil
+					}
+				case tcell.KeyTab:
+					navFrom(openToggle, tcell.KeyTab)
+					return nil
+				case tcell.KeyBacktab:
+					navFrom(openToggle, tcell.KeyBacktab)
+					return nil
+				}
+				return ev
+			})
 			if i == 0 {
 				where := tview.NewTextView()
 				where.SetBackgroundColor(colDialogBg)
@@ -327,8 +356,10 @@ func (a *App) filterDialog(p *DataPage) {
 				rowChain = append(rowChain, logicDD)
 				row.AddItem(logicDD, 5, 0, true)
 			}
+			rowChain = append(rowChain, openToggle)
+			row.AddItem(openToggle, 2, 0, true)
 
-			colDD := newArrowDropDown(tr("Колонка: "), 9)
+			colDD := newArrowDropDown(tr("Кол: "), 5)
 			colDD.SetOptions(names, nil)
 			colDD.SetCurrentOption(c.col)
 			styleFilterDropDown(colDD)
@@ -342,7 +373,7 @@ func (a *App) filterDialog(p *DataPage) {
 			rowDropdowns = append(rowDropdowns, colDD)
 			rowCols = append(rowCols, colDD)
 			rowChain = append(rowChain, colDD)
-			row.AddItem(colDD, 22, 0, true)
+			row.AddItem(colDD, 20, 0, true)
 
 			opDD := newArrowDropDown(tr("Оп: "), 4)
 			opDD.SetOptions(ops, nil)
@@ -375,6 +406,32 @@ func (a *App) filterDialog(p *DataPage) {
 			})
 			rowChain = append(rowChain, valueField)
 			row.AddItem(valueField, 0, 1, true)
+
+			closeToggle := newParenToggle(')', clampInt(c.close, 0, 2), func(n int) {
+				conditions[ii].close = n
+				syncExpr()
+			})
+			closeToggle.SetInputCapture(func(ev *tcell.EventKey) *tcell.EventKey {
+				switch ev.Key() {
+				case tcell.KeyEnter:
+					closeToggle.Toggle()
+					return nil
+				case tcell.KeyRune:
+					if ev.Rune() == ' ' {
+						closeToggle.Toggle()
+						return nil
+					}
+				case tcell.KeyTab:
+					navFrom(closeToggle, tcell.KeyTab)
+					return nil
+				case tcell.KeyBacktab:
+					navFrom(closeToggle, tcell.KeyBacktab)
+					return nil
+				}
+				return ev
+			})
+			rowChain = append(rowChain, closeToggle)
+			row.AddItem(closeToggle, 2, 0, true)
 
 			if i > 0 {
 				removeBtn := dialogButton("×", false, func() {
@@ -454,7 +511,7 @@ func (a *App) filterDialog(p *DataPage) {
 		AddItem(nil, 2, 0, false)
 
 	rebuildRows()
-	a.showFramedDialog(trf("Фильтр · %s", p.obj.Name), outer, 92, 10+len(conditions), okBtn)
+	a.showFramedDialog(trf("Фильтр · %s", p.obj.Name), outer, 100, 10+len(conditions), okBtn)
 	a.dialogEscape = func() bool {
 		for _, dd := range rowDropdowns {
 			if dd.IsOpen() {

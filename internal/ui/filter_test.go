@@ -23,6 +23,14 @@ func TestBuildFilterExpr(t *testing.T) {
 	if got := buildFilterExpr(cols, conds); got != `"id" = '1' OR "name" LIKE '%ab%'` {
 		t.Fatalf("OR expr = %q", got)
 	}
+	grouped := []*filterCondition{
+		{col: 0, op: 0, value: "1", logic: 1, open: 1},
+		{col: 1, op: 6, value: "ab", logic: 1, close: 1},
+		{col: 0, op: 9},
+	}
+	if got := buildFilterExpr(cols, grouped); got != `("id" = '1' OR "name" LIKE '%ab%') AND "id" IS NOT NULL` {
+		t.Fatalf("grouped expr = %q", got)
+	}
 }
 
 func TestFilterColumnIndexes(t *testing.T) {
